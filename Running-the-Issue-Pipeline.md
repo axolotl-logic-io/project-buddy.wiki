@@ -1,4 +1,4 @@
-A pi-subagents workflow that turns GitHub issues from the users on its config's `allowedUsers` list into merged pull requests. Each run is one sweep: it claims one issue, the oldest waiting, and takes it as far as it can. A lane is one pi session running the sweep on a schedule (see [Schedules](#schedules)). Each lane works on one issue at a time, so the number of issues in progress is the number of lanes; no setting caps it. Lanes race for issues with claim comments on GitHub (see [Claims](#claims)). Its goal, rules and design decisions are on the [Issue pipeline](Issue-Pipeline) page, and its labels on [Agent labels](Agent-Labels). The code lives in the repo's `apps/issue-pipeline/` and runs from the copy that `mise //apps/issue-pipeline:install` puts in `$ISSUE_PIPELINE_ROOT` (see [Change the pipeline](#change-the-pipeline)). Paths below are relative to `$ISSUE_PIPELINE_ROOT` (default `~/.pi/agent/issue-pipeline`) unless they start with `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`).
+A pi-subagents workflow that turns GitHub issues from the users on its config's `allowedUsers` list into merged pull requests. Each run is one sweep: it claims one issue, the oldest waiting, and takes it as far as it can. A lane is one pi session running the sweep on a schedule (see [Schedules](#schedules)). Each lane works on one issue at a time, so the number of issues in progress is the number of lanes; no setting caps it. Lanes race for issues with claim comments on GitHub (see [Claims](#claims)). The [Orchestrator](#orchestrator) instead runs one stage of an issue at a time as a stage job, several issues at once, and supersedes lanes. Its goal, rules and design decisions are on the [Issue pipeline](Issue-Pipeline) page, and its labels on [Agent labels](Agent-Labels). The code lives in the repo's `apps/issue-pipeline/` and runs from the copy that `mise //apps/issue-pipeline:install` puts in `$ISSUE_PIPELINE_ROOT` (see [Change the pipeline](#change-the-pipeline)). Paths below are relative to `$ISSUE_PIPELINE_ROOT` (default `~/.pi/agent/issue-pipeline`) unless they start with `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`).
 
 ## Files
 
@@ -172,6 +172,32 @@ node $ISSUE_PIPELINE_ROOT/job.mjs --config <…> --issue N --steer <launch key> 
 ```
 
 The job listens on the socket `job.json` names (`runs/<slug>/issue-N/job.sock`, or a hashed name in the temp folder when that path is too long for a socket) and passes the message to pi as an RPC `steer`. The command exits 0 when pi accepted it, and 1 with the reason when there is no running job, the key is not a live session, or pi refused.
+
+## Orchestrator
+
+The orchestrator (#234) starts stage jobs itself, as each issue needs them and as their files allow (decision `stage-jobs-replace-lanes`). Run it as a long-lived process, under launchd or in a tmux window, not inside a pi session:
+
+```
+node $ISSUE_PIPELINE_ROOT/orchestrate.mjs --config <repos/<owner>__<repo>.json> [--once]
+```
+
+Each tick it reads the open issues through the sweep op's own code (`openIssues` and `classify`, so stop labels, `skipLabels`, `allowedUsers`, `takeNewWork` and `after` marks count as they do for a sweep), each issue's saved state and its `job.json`. It decides, starts the jobs it chose and sleeps `orchestratorIntervalSeconds` (default 60), until SIGTERM or SIGINT. A tick that fails says why on stderr, and the next one runs at the next interval. `--once` runs one tick and exits 0, or 1 when the tick failed, for tests and cron. A bad flag or no `--config` exits 1 and names the problem.
+
+Its config keys, shown in `repos/example.json`, are `maxJobs`, `stageCaps`, `tokensPerHour` and `orchestratorIntervalSeconds`, with the defaults below.
+
+**What runs.** An issue runs the stage its state names, or `triage` with no state or with answered questions. An issue at `stopped` or `done`, or whose job is live, gets no decision. A job is live while `job.json` has no outcome and its pid runs, or while the job the orchestrator started for the issue runs (before it has written `job.json`). Within a tick, issues at a later stage go first, then older issues.
+
+- **Readers** (`triage`, `spec`, `review`, `accept`, `security`, and `open-pr`) start whenever an issue is at that stage, up to `maxJobs` live jobs in all (default 4) and the stage's cap in `stageCaps` (default 2 for each reader stage; `open-pr`, which changes no files, has none).
+- **Writers are gated on files.** The spec writer records the repo paths or globs the change will touch as `st.files`; an issue without them takes the whole repo (`**`). The live implementations are the issues past `implement` until they merge or stop, and the issues at `implement` whose job is live. An `implement` job waits while its files overlap any live implementation's. A `fix`, `sync` (the conflict resolver) or `checks` job of an issue already live waits only for an older overlapping one (earlier `createdAt`, then lower number), so two live issues never wait on each other. A writer started in a tick counts as live for the rest of it.
+- **Overlap is conservative.** Two globs overlap when they are equal, when one has no wildcard and the other matches it, or when both have wildcards and one's text before its first `*`, `?` or `[` starts the other's. So `src/**` overlaps `src/a/b.ts`, `src/*.ts` overlaps `src/*.md` (a false positive, accepted) and `src/a.ts` doesn't overlap `docs/x.md`.
+- **Merges go in the order of what they unblock.** The issues at `sync`, `checks`, `accept`, `security` or `merge` rank by how many waiting issues (open, not stopped, not live, at `implement` or earlier) depend on them, through an `after` mark naming them or overlapping files; then the lower PR, then the lower issue number. Only the top one starts its merge job, only once it is at `merge` and no merge job is live. The job gets the ranked list as `--merge-queue n1,n2,…`, and `ops.merge` then waits (`queued`) only for an issue ahead of it in the list that is open, not stopped and at one of those stages, in place of the lowest-PR order (`merge-order`).
+- **Rate limit.** `runs/<slug>/orchestrator.json` keeps, for each launch (its job's `startedAt` and launch key), the last token total its `job.json` showed and the increments since, with the times they were seen, so the totals survive a `job.json` being overwritten. Once the increments in the last hour reach `tokensPerHour` (default 2 000 000), every start is held. The file also keeps the jobs the orchestrator started (issue, stage, pid, time), an hour of each.
+
+**Starts.** Each start is a detached `node $ISSUE_PIPELINE_ROOT/job.mjs --config <path> --issue N --stage S --lane orchestrator [--merge-queue …]`, its stdout and stderr appended to `runs/<slug>/issue-N/job.log`. The fixed lane lets the next job for the same issue pass the sweep's lease check.
+
+**The log.** Every decision is one JSON line in `runs/<slug>/orchestrator.log`: `{"at","issue","stage","action","reason"}`, with `action` `started` (reason `free`, or `merge-first` for a merge) or `held`, with one of `global-cap`, `stage-cap`, `rate-limit`, `files-overlap:#M`, `merge-order:#M`, `after:#M` (the issue comes after open #M) or `lane:<lane>` (another lane holds a live lease on it). Read it with `tail -f`, or `grep '"issue":12,'` for one issue.
+
+Lanes and `/pipeline-start` still work, and a lane's live lease holds the orchestrator off that issue (`lane:<lane>`). Run one or the other on a repo, not both, since a lane's sweep doesn't see the orchestrator's caps or file sets.
 
 ## Rebase conflicts
 
