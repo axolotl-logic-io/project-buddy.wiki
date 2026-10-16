@@ -48,7 +48,7 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 |---|---|---|
 | `agent:stopped-triage-rejected` | Triage judged the issue unsuitable for the pipeline, for example a design debate or a production incident. | Rewrite the issue as a code change, or handle it yourself. |
 | `agent:stopped-not-doable` | The implementer found it can't do the issue as written. | Fix what the comment names in the issue. |
-| `agent:stopped-acceptance` | The acceptance verifier found the change doesn't fully do what the issue asks. | Push the missing part, or narrow the issue. |
+| `agent:stopped-acceptance` | The acceptance verifier found the change doesn't fully do what the issue asks, and its finding was still open after the fix rounds or the fixer disputed it (#266). | Push the missing part, or narrow the issue. |
 | `agent:stopped-checks-unrelated` | The check fixer judged the failing checks unrelated to this change, and left them alone. | Fix the check on the base branch. |
 
 ### Integrity and GitHub
