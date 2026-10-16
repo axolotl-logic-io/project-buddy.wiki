@@ -127,6 +127,8 @@ A network outage doesn't stop an issue (#204). When one of these ops fails with 
 - `sync-base` in sync
 - `verify` and `ci-status` in checks
 - `merge` in merge
+- `wiki-sync` and `wiki-check` in merge
+- `publish` in publish
 
 A network error is a DNS failure (`Could not resolve host`), `error connecting to api.github.com`, `Connection timed out`, `Connection reset`, or an HTTP 502, 503 or 504 from gh or git (`isNetworkError` in `src/workflow/stages/network.ts`). The issue's log gets `deferred: network error during <op>; will retry next sweep`, and the deferral charges no tokens: acceptance and the security review charge their session only once the diff is ready. Every other op error still stops the issue as before, and so does a network error in any other op, such as `prepare-review` in a review round, `push` in a fix, `finish-sync` or `open-pr`, where a paid session has already run.
 
@@ -147,7 +149,7 @@ subagent({ workflow: "$ISSUE_PIPELINE_ROOT/workflow.js", async: true,
 
 The run takes only that issue, but refuses an issue another live sweep holds.
 
-To run an issue only up to a stage, add `through: "<stage>"` (#210). The run begins no stage after that one, then releases the issue at its next stage with its state saved, and a later sweep continues from there. For example, `{ issue: 19, through: "spec" }` triages #19, opens its draft PR, writes its spec and stops at `implement`. The stages, in order, are `triage`, `spec`, `implement`, `open-pr`, `review`, `fix`, `sync`, `checks`, `accept`, `security` and `merge`. A pinned run doesn't check the issue's `after` marks.
+To run an issue only up to a stage, add `through: "<stage>"` (#210). The run begins no stage after that one, then releases the issue at its next stage with its state saved, and a later sweep continues from there. For example, `{ issue: 19, through: "spec" }` triages #19, opens its draft PR, writes its spec and stops at `implement`. The stages, in order, are `triage`, `spec`, `implement`, `open-pr`, `review`, `fix`, `sync`, `checks`, `accept`, `security`, `merge` and `publish`. A pinned run doesn't check the issue's `after` marks.
 
 ## Stage jobs
 
