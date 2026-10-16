@@ -1,4 +1,4 @@
-These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` creates these labels on each repo it runs on (`ensureLabels`). It puts them on issues and their PRs. The status labels are in the `LABELS` table (`apps/issue-pipeline/src/labels.ts`) and the stop labels in the `STOPS` table (`src/stops.ts`); `test/labels.test.mjs` pins their exact text, so a change to either updates that test too. When either table changes, update this page.
+These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` creates these labels on each repo it runs on (`ensureLabels`). It puts them on issues and their PRs. The status labels are in the `LABELS` table (`apps/issue-pipeline/src/labels.ts`) and the stop labels in the `STOPS` table (`src/stops.ts`); `test/labels.test.mjs` pins the label names and the stops' order, so a rename updates that test too. When either table changes, update this page.
 
 ## Status labels
 
