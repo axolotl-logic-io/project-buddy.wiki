@@ -38,7 +38,8 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 | `agent:stopped-fix-loop` | A fixed review finding came back, so the fixes are undoing each other. | Decide which way the code should go, and say so on the issue or push it. |
 | `agent:stopped-check-fixes` | Checks still failed after `maxCiFixes` (2) check-fix attempts. | Fix the failing check. |
 | `agent:stopped-sync-limit` | The base branch kept moving, and the branch was rebased `maxSyncs` times without merging. | Remove the label; merge order usually clears this. |
-| `agent:stopped-conflict` | The conflict resolver's attempts (`maxConflictFixes`) ran out, or its resolution was rejected. A resolver refused for budget stops with `agent:stopped-budget` instead (#201). | Rebase the branch by hand, or remove the label to retry. |
+| `agent:stopped-wiki-check` | Before the code merged, the issue's wiki changes, rebased onto the wiki's latest version, failed `wiki-check`: a changed page links to a page that doesn't exist, or a new page isn't linked from `_Sidebar` or another page (#216). | Fix the wiki pages on the issue's branch, then remove the label. |
+| `agent:stopped-conflict` | The conflict resolver's attempts (`maxConflictFixes`) ran out, or its resolution was rejected, for the code's rebase or the wiki's (#216). A resolver refused for budget stops with `agent:stopped-budget` instead (#201). | Rebase the branch by hand, or remove the label to retry. |
 | `agent:stopped-triage-limit` | Triage ran `maxTriages` (3) times without a decision the pipeline can act on. | Make the issue clearer. |
 | `agent:stopped-too-large` | The implementer ran out of room in its session and its one continuation. | Split the issue. |
 
