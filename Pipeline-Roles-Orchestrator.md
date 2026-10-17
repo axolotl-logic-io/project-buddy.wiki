@@ -101,7 +101,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 - Each tick reads the open issues through the sweep op's `openIssues` and `classify`. Stop labels, `skipLabels`, `allowedUsers`, `takeNewWork` and `after` marks count as they do for a sweep. Only allowed users' issues are taken.
 - An issue runs the stage its saved state names, or `triage` when it has no state or its questions were answered. An issue at `stopped` or `done`, or with a live job, gets no decision.
 - A job is live while its `job.json` has no outcome and its pid runs, or while the job the orchestrator started for the issue runs (before it has written `job.json`).
-- Issues at a later stage go first, then older issues, so work in flight finishes before new work starts.
+- Issues at a later stage go first, then older issues, so work in flight finishes before new work starts. With the config's `priority` key (#393, `priority-first`), the board's tiers come first, Urgent to none; within a tier, issues past triage keep that order and new ones follow in an order seeded by the tick.
 - Without `--once`, it ticks every `orchestratorIntervalSeconds` (default 60) until SIGTERM or SIGINT. A tick that throws is reported on stderr and the next runs on time. `--once` runs one tick and exits 0, or 1 if the tick threw. A bad flag or no `--config` exits 1, naming the problem.
 
 ### Run only the chosen roles (proposed)
