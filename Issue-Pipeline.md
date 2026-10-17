@@ -90,6 +90,8 @@ Three fresh read-only reviewers see the issue, the spec (when a spec stage ran) 
 
 At most 2 fix rounds. Re-review sees only the fix diff and only the lenses that raised open findings, and may raise only problems the fix introduced. The fixer and the re-reviewers also see the spec. The fixer may dispute a finding once and the original lens rules on it, except a failed acceptance check's finding: a dispute of it stops the issue with `agent:stopped-acceptance` before the push, since only the operator can rule on what the issue asks (#266); a finding that can only be met by breaking the spec is disputed, quoting the spec line, and a finding must not ask for a change the spec forbids (#203). A finding that comes back after being resolved stops. Failing checks get their own count of 2 fix attempts, and each check fix is reviewed by the correctness and scope lenses.
 
+In a stage job, the implementor role's `fix` entry runs this loop (#418; [Implementor](Pipeline-Roles-Implementor), "Entry `fix`"): its `fixRounds` checkpoint, guarded by `maxFixRounds`, counts each round as it begins, the fixer's continuations have their own count, and one re-reviewer session per lens with open findings runs in lens order. A state saved by the lanes' `fix` stage resumes with the higher of its `round` and the checkpoint. The review and the security review zero both counts when they send an issue to fix.
+
 ### token-allocation
 
 Superseded by `budgets-bound-context` (Axlog, 2026-10-16). Nothing is charged up front any more, there is no issue budget or rebase allowance, and the role budgets only set the writers' watchdog max. The text below is kept as the record of the earlier design.

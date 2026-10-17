@@ -175,6 +175,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - Each verdict is `resolved`, `unresolved`, `dispute-accepted` or `dispute-rejected`. A re-reviewer may raise only problems the fix introduced; new findings join the open ones.
 - A finding that comes back after being resolved stops the issue (`a fix reintroduced finding fN`).
 - A failed re-reviewer stops the issue.
+- Built in the implementor role (#418): in a stage job the re-reviewers are sessions of the implementor's `fix` entry, one per lens with open findings, in `ALL_LENSES` order, named `rereview-<lens>-rN`, on the reader agent; the entry imports nothing from the reviewer role. The lanes keep `stages/rereview.ts`.
 - All findings resolved moves the issue to `checks`, with no sync (#340). Findings still open after `maxFixRounds` (2) stop it; an open security finding names its category as the stop.
 
 ### Check-fix review (inside checks)
