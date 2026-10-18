@@ -178,7 +178,7 @@ node $ISSUE_PIPELINE_ROOT/job.mjs --config <repos/<owner>__<repo>.json> --issue 
 
 It claims #N, runs only that stage, releases the issue and prints one JSON line: the sweep's summary, or a role's end. With `--stack-on P` (an issue other than N), an issue with no branch of its own starts on #P's branch; see "Stacked branches" below. A job for an issue with an `agent:stopped-*` label claims nothing and prints a summary that reports the issue as `left-stopped` (#251); remove the label first. Ops run the installed `ops.mjs`; each model session runs `pi --mode rpc` as its installed agent, with its JSONL in `runs/<slug>/issue-N/sessions/<launch key>.jsonl`.
 
-**Roles** (`role-state-machines`, [Pipeline roles](Pipeline-Roles)). Most stages run a pipeline role on the role runner (`src/job/role-run.ts`) instead of the sweep's stage code. `src/roles/registry.ts` says which:
+**Roles** (`role-state-machines`, [Pipeline roles](Pipeline-Roles)). Most stages run a pipeline role on the role runner (`src/job/runner.ts`) instead of the sweep's stage code; `src/job/role-run.ts` claims the issue and calls it. `src/roles/registry.ts` says which:
 
 | Stage | Role it runs | Built in |
 |---|---|---|
