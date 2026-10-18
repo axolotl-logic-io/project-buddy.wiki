@@ -78,7 +78,7 @@ For review:
 
 ## Lifecycle (proposed: state machine, `role-state-machines`)
 
-Built (#421): the machine in `src/roles/reviewer/` (`machine.ts` joins the entries, each in its own module under `entries/`), with its `review` entry, runs `review` stage jobs. The stages it runs are one list, `REVIEWER_STAGES`, registered in one line of `src/roles/registry.ts`, so `accept` (#423) is one more name in it. Today's `review` stage code stays for lanes, and the `accept` and `security` stages still run today's stage code. The role imports nothing from another role's modules.
+Built (#421, #423): the machine in `src/roles/reviewer/` (`machine.ts` joins the entries, each in its own module under `entries/`), with its `review` and `accept` entries, runs `review` and `accept` stage jobs. The stages it runs are one list, `REVIEWER_STAGES`, registered in one line of `src/roles/registry.ts`. After `claim`, `checkout` answers with the entry for the issue's saved stage. Today's `review` and `accept` stage code stays for lanes, and the `security` stage still runs today's stage code. The role imports nothing from another role's modules.
 
 The reviewer runs as one state machine covering its three stages. The shared rules (the table and `transition`, effects, the runner, restarts, budget) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Wiki access: `read`, in the job's `docs/`, at the issue's wiki branch, so lenses can read the pages the change edits; code access: `read`, in `repo/` (#338). Reviewers never commit.
 
@@ -86,7 +86,7 @@ Every job starts with `claim` (not ours → end `released`) and `checkout` of th
 
 **From the finalizer (proposed: `merge-only-when-ready`, `finalizer-role`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)).** The finalizer sends an issue back to `review`, `accept` or `security` when that verdict is missing at the PR's head, with a `finalizeNote`. Code the implementor changed for a finalizer finding comes through `accept` and `security` again on its way back. Proposed (`final-security-review`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): the reviewer also runs the final security review, on the merged head, between the finalizer's `finalize` and `land`. The entries are unchanged: each `…-work?` check finds the verdict missing and runs the review.
 
-**Locate (`every-role-resumes`).** Every start, after a crash too, enters at the issue's saved stage and runs that stage's work check ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). Within a stage the reviewer just runs again: its sessions are read-only, lens comments are updated in place by their markers, and `store-findings` writes findings by number. Re-running lenses that had already replied is accepted lost work. Built (#421) for `review`: every start, a state today's `review` stage saved included, begins at `claim`, since the old stage's phases were never saved. Locate reads back every hand-off field the role writes (`headSha`, `findings`, `nextFindingId`, `round`, `reviewedSha`, `reviewedPatchId`, `testsOnly`, `log`), so a save keeps what the run didn't change, and a clean rebase still keeps the review on an unchanged patch id (`review-keeps-on-clean-rebase`).
+**Locate (`every-role-resumes`).** Every start, after a crash too, enters at the issue's saved stage and runs that stage's work check ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). Within a stage the reviewer just runs again: its sessions are read-only, lens comments are updated in place by their markers, and `store-findings` writes findings by number. Re-running lenses that had already replied is accepted lost work. Built (#421) for `review`, and (#423) for `accept`: every start, a state today's `review` or `accept` stage saved included, begins at `claim`, since the old stages' phases were never saved. Locate reads back every hand-off field the role writes (`headSha`, `findings`, `nextFindingId`, `round`, `reviewedSha`, `reviewedPatchId`, `testsOnly`, `log`, and acceptance's `acceptedSha`, `acceptedPatchId` and `acceptReason`), so a save keeps what the run didn't change, and a clean rebase still keeps the review on an unchanged patch id (`review-keeps-on-clean-rebase`).
 
 **Entry `review`**
 
@@ -107,6 +107,11 @@ Built (#421). `prepare` also ends `stopped(error)` when the prep fails, and a le
 | `prepare-accept` | script | `prepare-review` at `verifiedSha`, which replies the changes' patch id as `patchId` | branch moved → end `stopped`; ok → `accept-work?` |
 | `accept-work?` | script | is `patchId` the patch id acceptance last passed (`acceptedPatchId`, `review-keeps-on-clean-rebase`)? | yes → end `saved(security)`, logging and commenting `acceptance kept: changes unchanged since <acceptedSha>`; no → `verifier` |
 | `verifier` | session | the acceptance verifier | `pass` → end `saved(security)`, recording `acceptedSha` and `acceptedPatchId`; `fail` → end `saved(fix)` with an `acceptance` finding, clearing both, or `saved(spec)` when the finding is that `noTestsReason` doesn't hold |
+
+Built (#423), with today's `accept` stage's task, reply and comments (`acceptTask`, `ACCEPT_SCHEMA`, `acceptReplyOf` and the verdict text from `stages/accept.ts`) in `entries/accept.ts`, its checks in `accept-checks.ts` and its edges in `accept-edges.ts`:
+- `prepare-accept` stops "the branch changed after verification" before the session when the prepared head isn't `verifiedSha`, stops "could not prepare the final diff" when the prep fails, and on a network failure ends `held` at `accept` for the next tick, as today.
+- The verifier's reply goes to a `post-verdict` script state, which posts the signed verdict and answers `pass` or `fail`. A reply that doesn't fit `ACCEPT_SCHEMA` stops "the acceptance verifier failed". A verifier session that hits a rate limit or a transient provider error holds the issue (the runner's, #446); one that fails otherwise stops "the acceptance verifier failed" with its error, as today.
+- A pass records `acceptReason`, `acceptedSha` (the verified head) and `acceptedPatchId`. A fail numbers the `acceptance` finding on from `nextFindingId` and sets `reviewedSha` to the verified head, as today. Deferred: the `saved(spec)` route for a `noTestsReason` that doesn't hold; today every fail goes to the fixer.
 
 **Entry `security`**
 
@@ -219,7 +224,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 
 ## Test interfaces
 
-- **Machine (built for `review`, #421):** `TABLE`, `LIMITS`, `transition` and `reviewerMachine` from `src/roles/reviewer/machine.ts`, and `locate` from `locate.ts`, called directly, one state and result per test (`roles-reviewer-machine.test.mjs`).
+- **Machine (built for `review`, #421, and `accept`, #423):** `TABLE`, `LIMITS`, `transition` and `reviewerMachine` from `src/roles/reviewer/machine.ts`, and `locate` from `locate.ts`, called directly, one state and result per test (`roles-reviewer-machine.test.mjs`, `roles-reviewer-accept-machine.test.mjs`).
 - **Step machine (today):**
   - review and re-review: `next` from `stages/review.ts` and `stages/rereview.ts` (through `stages/fix.ts`), with `workflow-review-test-kit.mjs` (`stateWith`, `contextWith`, `openFinding`, `lensTask`, `aggregateTask`, `rereviewTask`, `replied`, `failed`) and `workflow-fix-test-kit.mjs` (`verdict`, `round`).
   - accept and security: `stages/accept.ts` and `stages/security.ts`, with `workflow-finish-test-kit.mjs` (`stateWith`, `prepared`, `decided`, `VERIFIED`, `DIFF`).
@@ -234,8 +239,9 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 
 | Requirement | Interface | Case | Today |
 |---|---|---|---|
-| Machine edges (new) | machine | each row of the three tables: the state, a result, the next state and effect | `review`: `roles-reviewer-machine.test.mjs` (#421); `accept`: none yet |
+| Machine edges (new) | machine | each row of the three tables: the state, a result, the next state and effect | `review`: `roles-reviewer-machine.test.mjs` (#421); `accept`: `roles-reviewer-accept-machine.test.mjs` (#423) |
 | Review entry (new) | stage job | clean → `checks` with no sync; blocking → `fix`, numbered on; a failed lens stops after the other comments; an empty diff stops | `roles-reviewer-stage.test.mjs` |
+| Accept entry (new) | stage job | an unchanged patch id → `security` with no session; pass → `security`, recording `acceptedSha` and `acceptedPatchId`; fail → `fix` with an `acceptance` finding; a moved branch stops before the session; a network failure holds | `roles-reviewer-accept-stage.test.mjs` |
 | Cache order (new) | stage job, fake pi | the second Opus lens starts after the first's first `message_end`, or its end; the Sonnet lens at once | `roles-reviewer-cache-order.test.mjs` |
 | Three lenses | step machine | charges three reviewers, prepares the diff, launches the lenses on the prepared head with the spec | `workflow-stages-review-next.test.mjs` |
 | Practices | step machine | first-review tasks carry the reviewer's practices note | `practices.test.mjs` |
