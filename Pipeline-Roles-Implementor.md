@@ -142,8 +142,9 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 - Departures from the design above: a clean `rebase` skips `finish-sync`, since `sync-base` has already pushed it. The resolver commits and the role continues the rebase, so each conflicting commit is one `conflictFixes`; today's resolver finishes the whole rebase. The over-limit paths are their own `abort-…` states, since a guard's over-limit target is a state.
 - A start sync never touches `syncs`. Its resolutions count toward `maxConflictFixes`, which `locate` reads from the checkpoint, or else from the top-level `conflictFixes` today's sync stage saved.
-- The `implement` entry's `implement-work?` judges a rebased branch at its head before the rebase, since the rebased head also holds the base's changes since `specTestsSha`.
-- A transient provider error in the resolver holds the run with the rebase still in the checkout; the next job's `sync-base` resets it.
+- A sync that moves the head sets the `syncedHead` checkpoint to the pushed head, so the run saves the state, with its `headSha`, as soon as the sync ends. A job held by a rate limit or killed after the sync leaves the issue at the head on GitHub, and the next claim doesn't find the branch changed outside the pipeline.
+- A rebase of a head with no code change since `specTestsSha` moves `specTestsSha` to the rebased head, and the role hands `specTestsSha` off, so `implement-work?` never counts the base's changes as the implementer's work, in that job or a later one. A branch rebased outside the start sync keeps its old `specTestsSha`.
+- A transient provider error in the resolver holds the run. The job's checkout, with the rebase still in it, is dropped, since every job clones afresh, and the release puts `conflictFixes` back.
 
 **Entry `sync` (built, #419).** The start sync, then today's `sync` outcomes, for a conflict at merge, a stacked issue whose prerequisite moved, and an issue saved at `sync` by today's stage, with a rebase in progress or not. `IMPLEMENTOR_STAGES` is `["implement", "fix", "sync"]`, so `job.mjs --stage sync` runs the role while the lanes keep `stages/sync.ts`.
 
