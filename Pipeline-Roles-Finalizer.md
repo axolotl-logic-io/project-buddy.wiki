@@ -96,7 +96,8 @@ The finalizer reads these, but trusts none of them just because the issue is at 
 - **Merged:** the PR squash-merged into the base at `verifiedSha`, a signed merger comment, the code branch deleted, the wiki commits published, the issue closed (when the base isn't the default branch) and labelled `agent:merged`, its claims closed, the state at `done`.
 - **Wiki only:** `finish-wiki` publishes the wiki commits and closes the issue as merged, with no PR merge.
 - **Waiting:** stays at `merge` when queued behind another issue or a stacked prerequisite.
-- **Back to the implementor:** `sync` when the branch is behind or conflicts, keeping `passedSha` so a clean rebase re-runs only the tests.
+- **Waiting on CI:** held at `merge` while CI still runs on a rebased head; the next job only waits on CI, then merges.
+- **Back to the implementor:** in stage jobs, a branch the merge finds behind or conflicting is rebased, and a clean rebase is retested and merged in the same job. A rebase that conflicts, or leaves no code change, saves at `sync` with `passedSha` kept; a failed retest saves at `checks` with `testsOnly` cleared, so the CI fixer runs. Lanes still send a behind or conflicting branch to `sync`.
 - **Findings (proposed):** a `conflict` or `retest` finding saved for the implementor, the issue at `fix`, a signed note on the PR, and `finalizeReturns` counted.
 - **Returns for missing verdicts (proposed):** a signed note on the PR and the issue saved at the stage that gives the verdict, with `finalizeNote` in its state and `finalizeReturns` counted.
 - **At `publish`:** code merged but the wiki commits not yet published.
