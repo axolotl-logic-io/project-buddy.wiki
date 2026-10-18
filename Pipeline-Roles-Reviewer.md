@@ -106,11 +106,12 @@ Built (#421). `prepare` also ends `stopped(error)` when the prep fails, and a le
 |---|---|---|---|
 | `prepare-accept` | script | `prepare-review` at `verifiedSha`, which replies the changes' patch id as `patchId` | branch moved → end `stopped`; ok → `accept-work?` |
 | `accept-work?` | script | is `patchId` the patch id acceptance last passed (`acceptedPatchId`, `review-keeps-on-clean-rebase`)? | yes → end `saved(security)`, logging and commenting `acceptance kept: changes unchanged since <acceptedSha>`; no → `verifier` |
-| `verifier` | session | the acceptance verifier | `pass` → end `saved(security)`, recording `acceptedSha` and `acceptedPatchId`; `fail` → end `saved(fix)` with an `acceptance` finding, clearing both, or `saved(spec)` when the finding is that `noTestsReason` doesn't hold |
+| `verifier` | session | the acceptance verifier | reply → `post-verdict`; failure → end `stopped(error)` |
+| `post-verdict` | script | posts the verifier's signed verdict | `pass` → end `saved(security)`, recording `acceptedSha` and `acceptedPatchId`; `fail` → end `saved(fix)` with an `acceptance` finding, clearing both, or `saved(spec)` when the finding is that `noTestsReason` doesn't hold; unreadable → end `stopped(error)` |
 
-Built (#423), with today's `accept` stage's task, reply and comments (`acceptTask`, `ACCEPT_SCHEMA`, `acceptReplyOf` and the verdict text from `stages/accept.ts`) in `entries/accept.ts`, its checks in `accept-checks.ts` and its edges in `accept-edges.ts`:
+Built (#423), with today's `accept` stage's task, reply and comments (`acceptTask` and the verdict text from `src/workflow/stages/accept.ts`, `ACCEPT_SCHEMA` from `src/workflow/schemas.ts` and `acceptReplyOf` from `src/workflow/stages/replies.ts`) in `entries/accept.ts`, its checks in `accept-checks.ts` and its edges in `accept-edges.ts`:
 - `prepare-accept` stops "the branch changed after verification" before the session when the prepared head isn't `verifiedSha`, stops "could not prepare the final diff" when the prep fails, and on a network failure ends `held` at `accept` for the next tick, as today.
-- The verifier's reply goes to a `post-verdict` script state, which posts the signed verdict and answers `pass` or `fail`. A reply that doesn't fit `ACCEPT_SCHEMA` stops "the acceptance verifier failed". A verifier session that hits a rate limit or a transient provider error holds the issue (the runner's, #446); one that fails otherwise stops "the acceptance verifier failed" with its error, as today.
+- `post-verdict` is a script state of its own, not the verifier's, because only a script check can post the verdict comment. A reply that doesn't fit `ACCEPT_SCHEMA` stops "the acceptance verifier failed". A verifier session that hits a rate limit or a transient provider error holds the issue (the runner's, #446); one that fails otherwise stops "the acceptance verifier failed" with its error, as today.
 - A pass records `acceptReason`, `acceptedSha` (the verified head) and `acceptedPatchId`. A fail numbers the `acceptance` finding on from `nextFindingId` and sets `reviewedSha` to the verified head, as today. Deferred: the `saved(spec)` route for a `noTestsReason` that doesn't hold; today every fail goes to the fixer.
 
 **Entry `security`**
@@ -241,7 +242,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 |---|---|---|---|
 | Machine edges (new) | machine | each row of the three tables: the state, a result, the next state and effect | `review`: `roles-reviewer-machine.test.mjs` (#421); `accept`: `roles-reviewer-accept-machine.test.mjs` (#423) |
 | Review entry (new) | stage job | clean → `checks` with no sync; blocking → `fix`, numbered on; a failed lens stops after the other comments; an empty diff stops | `roles-reviewer-stage.test.mjs` |
-| Accept entry (new) | stage job | an unchanged patch id → `security` with no session; pass → `security`, recording `acceptedSha` and `acceptedPatchId`; fail → `fix` with an `acceptance` finding; a moved branch stops before the session; a network failure holds | `roles-reviewer-accept-stage.test.mjs` |
+| Accept entry (new) | stage job | an unchanged patch id → `security` with no session; pass → `security`, recording `acceptedSha` and `acceptedPatchId`; fail → `fix` with an `acceptance` finding; a moved branch stops before the session; a network failure holds; any other prep failure, or a verdict that doesn't fit its schema, stops | `roles-reviewer-accept-stage.test.mjs` |
 | Cache order (new) | stage job, fake pi | the second Opus lens starts after the first's first `message_end`, or its end; the Sonnet lens at once | `roles-reviewer-cache-order.test.mjs` |
 | Three lenses | step machine | charges three reviewers, prepares the diff, launches the lenses on the prepared head with the spec | `workflow-stages-review-next.test.mjs` |
 | Practices | step machine | first-review tasks carry the reviewer's practices note | `practices.test.mjs` |
