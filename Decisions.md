@@ -70,6 +70,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`e2e-visual-and-auth-only`](Decisions-Code-and-tooling#e2e-visual-and-auth-only)
 - [`tests-pin-promised-behaviour`](Decisions-Code-and-tooling#tests-pin-promised-behaviour)
 - [`e2e-test-database-speed`](Decisions-Code-and-tooling#e2e-test-database-speed)
+- [`test-run-own-database`](Decisions-Code-and-tooling#test-run-own-database)
 - [`flakes-are-failures`](Decisions-Code-and-tooling#flakes-are-failures)
 - [`web-tests-under-load`](Decisions-Code-and-tooling#web-tests-under-load)
 - [`pipeline-tests-bounded`](Decisions-Code-and-tooling#pipeline-tests-bounded)

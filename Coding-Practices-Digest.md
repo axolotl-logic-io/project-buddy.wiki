@@ -51,7 +51,7 @@ The code follows John Ousterhout's *A Philosophy of Software Design*.
 - **Helpers** sit beside the code they fake, named `fake-*.ts`, `*-fixtures.ts` or `*-test-kit.ts`.
 - **Site tests** (`use-cases-drive-tests`, `e2e-visual-and-auth-only`):
   - Playwright covers only visual regressions (`e2e/visual/`) and the auth workflows. Every other use case is a Vitest test.
-  - A case that needs a real server or database is a server test, `src/**/*.server.test.ts`, run by `npm run test:server` against `.env.test`'s database with the kit in `src/test-database/`.
+  - A case that needs a real server or database is a server test, `src/**/*.server.test.ts`, run by `npm run test:server` with the kit in `src/test-database/`, in a database of the run's own on the local test server unless `.env.test` names one (`test-run-own-database`).
   - A case that needs only the UI is a component test (`*.test.tsx`) or a browser test (`*.browser.test.tsx`, Chromium and WebKit). Time-zone tests are `*.zoned.browser.test.tsx`, and touch tests are `*.touch.browser.test.tsx`.
   - E2e tests use the mock tutor (`TUTOR_MODEL=mock`) and a non-production database, never real Claude.
   - E2e tests use the shared fixtures and helpers in `e2e/`, and fill a field right after a goto with `fillWhenReady`.
