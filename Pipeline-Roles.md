@@ -2,42 +2,48 @@
 
 These specs are the design for the self-build ticket, [#300](https://github.com/axolotl-logic/project-buddy/issues/300), which the pipeline builds itself. Where an open question has a proposed answer, the build uses it unless the owner says otherwise. Steps 6 to 10 build less than these pages describe: see [`roles-6-10-scope`](#roles-6-10-scope) for what is deferred.
 
-Drafts for `split-pipeline-roles`, a plan item in the owner's notes (not public). They describe the issue pipeline at `integration` c1797bd (2026-10-16) as five pipeline roles (triage, spec writer, implementor, reviewer, and the merger, proposed to become the finalizer) and the orchestrator that runs them. Each spec gives the role's requirements, what done looks like, the interfaces its automated tests use, and a test plan. They describe today's behaviour so the split can start from a known base. Adjust them as the split's design settles.
+As of 2026-10-18 the split that `roles-6-10-scope` keeps is built ([#412](https://github.com/axolotl-logic/project-buddy/issues/412)). In a stage job, every stage but `open-pr`, `security` and `publish` runs a role on the role runner (`src/roles/registry.ts`); those three still run the sweep's stage code. Lanes (`workflow.js`) run the sweep's stage code for every stage. The tables below say what each role runs today, which proposed items are built, and which stay deferred.
+
+Drafts for `split-pipeline-roles`, a plan item in the owner's notes (not public). They describe the issue pipeline at `integration` c1797bd (2026-10-16) as five pipeline roles (triage, spec writer, implementor, reviewer, and the merger, which became the finalizer in stage jobs, #416) and the orchestrator that runs them. Each spec gives the role's requirements, what done looks like, the interfaces its automated tests use, and a test plan. They describe today's behaviour so the split can start from a known base. Adjust them as the split's design settles.
 
 The requirements from the wiki decisions each role follows are merged into its Requirements, Done and Open questions. The Sources section at the end of each spec names the decisions they came from. Changes from today's code are marked "proposed" or "changed" where they appear. Each role spec lists its sessions' reply schemas for review under "Session reply schemas". Requirements every role shares are under "Shared, owned by no role" below.
 
 The specs leave out session token budgets (the per-role budgets in `ROLE_BUDGETS`, `sessionTokenCap`, and what each session is charged) on purpose. A second pass will work out how to reduce context bloat. `contextLimits` stay in. The issue's own token budget and the rebase allowance are gone (`budgets-bound-context`, Axlog, 2026-10-16).
 
+The stages column follows the orchestrator's stage-to-role table (`roleOfStage` in `src/orchestrator/roles.ts`), which says which role starts each stage's job.
+
 | Role | Spec | Stages today | Model sessions today |
 |---|---|---|---|
-| Triage | [Triage](Pipeline-Roles-Triage) | `triage` | triage (reader) |
-| Spec writer | [Spec writer](Pipeline-Roles-Spec-Writer) | `spec`; proposed: also creates the branch and opens the draft PR (`spec-writer-opens-pr`) | spec writer (specifier) |
-| Implementor | [Implementor](Pipeline-Roles-Implementor) | `implement`, `open-pr` (proposed: removed), `fix` (the fixer), `sync` (proposed: no stage of its own; it runs at the start of each implementor entry and in `finalize`, [`sync-at-edges`](#sync-at-edges)), `checks` | implementer, fixer, conflict resolver, CI fixer (all writer) |
-| Reviewer | [Reviewer](Pipeline-Roles-Reviewer) | `review`, `fix` (the re-review), `accept`, `security`; proposed: also `final-security` (deferred, [`roles-6-10-scope`](#roles-6-10-scope)) | three lenses, aggregator, re-reviewers, check-fix reviewers, acceptance verifier, security reviewer (all reader) |
-| Finalizer (today the merger; proposed: `finalizer-role`) | [Finalizer](Pipeline-Roles-Finalizer) | `merge`, `publish`, plus closing parents and cleanup; proposed: `finalize` (taking over the implementor's `sync`), `land` and `publish` (deferred: for now the finalizer runs the `merge` stage, [`roles-6-10-scope`](#roles-6-10-scope)) | none (the wiki conflict resolver runs inside merge and publish today; proposed: it moves to the spec writer, `merge-only-when-ready`) |
-| Orchestrator | [Orchestrator](Pipeline-Roles-Orchestrator) | none: it starts the other roles' stage jobs, and the operator chooses which roles it runs (proposed) | the escalation agent, optional and off by default |
+| Triage | [Triage](Pipeline-Roles-Triage) | `triage`, as a linear script on the role runner (#304). In a stage job it opens no draft PR (#334); the lanes' triage still opens one. | triage (reader) |
+| Spec writer | [Spec writer](Pipeline-Roles-Spec-Writer) | `spec`, as a state machine on the role runner (#333, #334). Built (`spec-writer-opens-pr`, #334): it pushes the branch and opens the draft PR, or, for a wiki-only change, opens none and closes one an earlier spec opened. | spec writer (specifier) |
+| Implementor | [Implementor](Pipeline-Roles-Implementor) | `implement` (#414), `fix` (#418), `sync` (#419) and `checks` (#420), as one state machine. Built (`sync-at-edges`, #419): every entry but `checks` starts with the start sync. Built (`implementor-one-job`, #424): a `fix` job whose findings all resolve goes on to `checks` in the same job. The `sync` stage stays, for a conflict at merge, a stacked issue whose prerequisite moved, and lanes. `open-pr` still runs the sweep's stage code, for an issue saved with no PR (proposed: removed). | implementer, fixer, conflict resolver, CI fixer (writer); in stage jobs also the re-reviewers inside `fix` and the check-fix reviewers inside `checks` (reader), which the reviewer row lists by task |
+| Reviewer | [Reviewer](Pipeline-Roles-Reviewer) | `review` (#421) and `accept` (#423), as one state machine. `security` still runs the sweep's stage code. Deferred ([`roles-6-10-scope`](#roles-6-10-scope)): `final-security`. | three lenses, aggregator, acceptance verifier, security reviewer (all reader). The re-reviewers and check-fix reviewers run inside the implementor's `fix` and `checks` entries in stage jobs, and inside the sweep's `fix` and `checks` stages in lanes. |
+| Finalizer (`finalizer-role`; the merger in lanes) | [Finalizer](Pipeline-Roles-Finalizer) | `merge`, as a linear script on the role runner (#416): the merge gate, the merge-order wait, and, for a branch that is behind, the rebase and the retest in the same job (#422). `publish` still runs the sweep's stage code. Closing split parents is the orchestrator's in stage jobs (#378) and the sweep's in lanes. Deferred ([`roles-6-10-scope`](#roles-6-10-scope)): the `finalize` and `land` stages. | none of its own. The wiki conflict resolver (writer) runs inside `merge` and `publish`. Deferred: its move to the spec writer (`merge-only-when-ready`). |
+| Orchestrator | [Orchestrator](Pipeline-Roles-Orchestrator) | none: it starts the other roles' stage jobs. Built (#417): it runs only the roles `--roles` or `orchestratorRoles` chooses. | the escalation agent, optional and off by default |
 
-Each role spec has its own Lifecycle section (proposed), with the sessions marked. The roles' lifecycles differ on purpose, and nothing makes them share phases. Proposed (`role-state-machines`): the spec writer, the implementor and the reviewer each run as an explicit state machine, a table of states and transitions plus one pure `transition` function. Their Lifecycle sections are those tables. Triage, the finalizer and the orchestrator stay linear scripts. The machines share only a runner, whose rules are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). What several roles use, `pipeline_commit` and how a role's wiki access is provisioned, is in [Shared](Pipeline-Roles-Shared).
+Each role spec has its own Lifecycle section, with the sessions marked and the parts still proposed marked so. The roles' lifecycles differ on purpose, and nothing makes them share phases. Built (`role-state-machines`; #333, #414, #421): the spec writer, the implementor and the reviewer each run as an explicit state machine, a table of states and transitions plus one pure `transition` function. Their Lifecycle sections are those tables. Triage, the finalizer and the orchestrator stay linear scripts. The machines share only a runner, whose rules are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). What several roles use, `pipeline_commit` and how a role's wiki access is provisioned, is in [Shared](Pipeline-Roles-Shared).
 
 ## How the roles hand off
 
-Every handoff is the issue's saved state (the hidden state comment) at a new `st.stage`, plus GitHub objects (draft PR, labels, comments). No role calls another directly.
+Every handoff is the issue's saved state (the hidden state comment) at a new `st.stage`, plus GitHub objects (draft PR, labels, comments). No role calls another directly. Rows marked "lanes" describe the sweep's stage code, which lanes still run. Rows marked deferred are designed but not built ([`roles-6-10-scope`](#roles-6-10-scope)).
 
 | From | To | `st.stage` | What the receiver needs |
 |---|---|---|---|
-| triage | spec writer | `spec` | `plan`, `splitSuggested`; today also `pr` (draft, unless a split was suggested), proposed: no PR |
+| triage | spec writer | `spec` | `plan`, `splitSuggested`. Built (#334): in a stage job, no PR. Lanes: also `pr` (draft, unless a split was suggested). |
 | spec writer (needs info, answered) | triage | `triage` | the spec so far |
-| spec writer | implementor | `implement` | `spec` (and `specFile` when clipped), `interfaces` (proposed; the `new` ones' `where` are the only paths a spec names, #391), `plan`, `pr` (draft; proposed: opened by the spec writer), `stackedOn`; proposed (`spec-writes-failing-tests`): `specTestsSha`, and the stubs and failing tests as commits on the branch |
-| implementor | reviewer | `review` | PR ready for review, `headSha`, `flows`, `prTitle`, `prBody`; proposed: the PR stays a draft and its text isn't touched, so only `headSha` and `flows` |
-| spec writer (wiki-only, proposed) | reviewer | `review` | `flows` (wiki only), `wikiOnly`, no PR |
+| spec writer | implementor | `implement` | `spec` (and `specFile` when clipped), `interfaces` (built, #391; the `new` ones' `where` are the only paths a spec names), `plan`, `pr` (draft, opened by the spec writer, built #334), `stackedOn`. Built (`spec-writes-failing-tests`, #334): `specTestsSha`, and the stubs and failing tests as commits on the branch. |
+| implementor | reviewer | `review` | `headSha` and `flows`. Built (#414): the PR stays a draft and its text isn't touched; `merge` marks it ready. Lanes: the PR is marked ready for review, with `prTitle` and `prBody`. |
+| spec writer (wiki-only, built #334) | reviewer | `review` | `wikiOnly`, no PR (one an earlier spec opened is closed) |
 | reviewer | implementor | `fix` | open `findings`, `round`, `securityRounds`, `reviewedSha` |
-| implementor (fix pushed) | reviewer | inside `fix` today | the fix diff and the open findings |
-| reviewer (clean review or re-review) | implementor | `checks` (#340) | `reviewedSha`, `testsOnly` cleared |
+| implementor (fix pushed) | reviewer (the re-review tasks, run as sessions of the implementor's `fix` entry, #418) | inside `fix` | the fix diff and the open findings; one re-reviewer session per lens with open findings |
+| reviewer (clean review or re-review) | implementor | `checks` (#340) | `reviewedSha`, `testsOnly` cleared. Built (#424): the `fix` entry goes on to `checks` in the same job. |
 | implementor (checks pass) | reviewer | `accept` | `verifiedSha`, `verifySummary` |
-| implementor (clean rebase of a passed head; today only) | merger | `merge` | `testsOnly`, `passedSha`, `verifiedSha` |
-| reviewer (security pass) | finalizer | `merge` (proposed: `finalize`) | `passedSha` |
-| merger (branch behind or conflict; today only) | implementor | `sync` | `passedSha` kept, `testsOnly` |
-| finalizer (rebase conflicts or retest fails; proposed: `finalizer-role`) | implementor | `fix` | a `conflict` or `retest` finding, a signed note on the PR, `finalizeReturns` |
+| implementor (checks pass after a clean rebase of a passed head at `sync`: a stacked issue sent back from `merge`, and lanes) | finalizer (the merger in lanes) | `merge` | `testsOnly`, `passedSha`, `verifiedSha` |
+| reviewer (security pass) | finalizer | `merge` (proposed: `finalize`; deferred) | `passedSha` |
+| finalizer (rebase conflicts, #422) | implementor | `sync` | `passedSha` kept; the conflict resolver runs and every check runs again |
+| finalizer (retest fails, #422) | implementor | `checks` | `testsOnly` cleared, for the CI fixer |
+| merger (lanes: branch behind or conflict) | implementor | `sync` | `passedSha` kept, `testsOnly` |
+| finalizer (rebase conflicts or retest fails; proposed: `finalizer-role`; deferred) | implementor | `fix` | a `conflict` or `retest` finding, a signed note on the PR, `finalizeReturns` |
 | finalizer (a verdict is missing at the head; proposed: `merge-only-when-ready`; deferred) | the stage that gives it: `spec`, `fix`, `review`, `accept` or `security` | that stage | `finalizeNote`, `finalizeReturns`, and a signed note on the PR |
 | finalizer (merged and retested; proposed: `final-security-review`; deferred) | reviewer | `final-security` | `mergedSha`, `mergedBaseSha` |
 | reviewer (final security pass; deferred) | finalizer | `land` | `finalPassedSha` |
@@ -49,13 +55,13 @@ Triage's and the spec writer's `needs-info`, the spec writer's `split`, and ever
 
 ## Where the code crosses roles today
 
-These are the seams the split has to cut. Each spec lists the ones it touches under Open questions.
+These are the seams the split had to cut. Each spec lists the ones it touches under Open questions. No role imports another's modules (`src/roles/`), so where a seam stays, the role reuses the task from `src/workflow/` rather than the other role's code.
 
-- **Fix rounds:** `stages/fix.ts` runs the fixer (implementor) and `stages/rereview.ts` (reviewer) in one stage machine, one round per begin.
-- **CI fixes:** `stages/ci-fix.ts` runs the CI fixer (implementor) and then the correctness and scope lenses on its diff (reviewer) inside `checks`.
-- **Wiki conflicts at merge and publish:** `stages/merge-wiki.ts` and `stages/publish.ts` launch the conflict resolver, a writer session, inside merger stages.
-- **Checks:** `checks` runs as `writer` today because of its CI fixer, but `verify` and `ci-status` are the gate the reviewer and merger trust. Proposed: the finalizer retests at the merged head itself.
-- **Tests-only recheck:** merge sends a behind branch back to `sync`, so a lost merge race passes through implementor stages. Proposed (`finalizer-role`): the finalizer rebases and retests itself.
+- **Fix rounds:** in lanes, `stages/fix.ts` runs the fixer (implementor) and `stages/rereview.ts` (reviewer) in one stage machine, one round per begin. In stage jobs the seam stays by decision ([`roles-6-10-scope`](#roles-6-10-scope)): the implementor's `fix` entry runs the fixer and one re-reviewer session per lens with open findings, on the reader agent (#418).
+- **CI fixes:** in lanes, `stages/ci-fix.ts` runs the CI fixer (implementor) and then the correctness and scope lenses on its diff (reviewer) inside `checks`. In stage jobs the seam stays by the same decision: the implementor's `checks` entry runs the CI fixer and the two check-fix reviewers (#420).
+- **Wiki conflicts at merge and publish:** the conflict resolver, a writer session, runs inside finalizer stages: the finalizer's `merge` (`src/roles/finalizer/resolver.ts`, #416) and the sweep's `publish` (`stages/publish.ts`), with `stages/merge-wiki.ts` in lanes. Deferred: its move to the spec writer.
+- **Checks:** `checks` runs as `writer` because of its CI fixer, but `verify` and `ci-status` are the gate the reviewer and finalizer trust. Built (#422): the finalizer retests a rebased head itself in the merge job, through `verify` and `ci-status`, before it merges.
+- **Tests-only recheck:** built (`finalizer-role`, #422): in stage jobs, the finalizer rebases a behind branch and retests it itself, so a lost merge race no longer passes through implementor stages. Only a conflicting rebase goes to `sync` and a failed retest to `checks`. In lanes, merge still sends a behind branch back to `sync`.
 
 ## Shared, owned by no role
 
@@ -92,7 +98,7 @@ These apply to every role. They come from the wiki decisions named in brackets, 
   - runs the `push` op for a writer with commits on neither `origin/<base>` nor `origin/agent/issue-N`;
   - keeps unpushed wiki commits as `agent/issue-N` in the wiki mirror, where the issue's next job starts from them (and deletes that ref when there are none);
   - removes the checkout.
-- A failed exit push is reported on stderr and changes nothing else. A reader or merger never pushes. Proposed (`finalizer-role`): the finalizer pushes the rebased branch, through an op, with `--force-with-lease`.
+- A failed exit push is reported on stderr and changes nothing else. A reader never pushes, and a merger job pushes only through ops. Built (`finalizer-role`, #422): the finalizer pushes the rebased branch through `sync-base`, with `--force-with-lease`.
 - Proposed (`every-role-resumes`): every role can be interrupted anywhere and started again. There is no `--resume`: each start checks out fresh and finds what is already done from the issue's state, GitHub and the remotes. The rules are in [Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes).
 - Git operations on shared clone state (worktree add and remove, `git config`, fetch) take `<clone>.lock`.
 - The pi-subagents sweep (`workflow.js`) still uses one worktree per issue under `work/`. At a start (new work, answered questions, a removed stop label), an issue with no branch on GitHub and no commits past the base has its worktree reset to the fetched `origin/<base>` and cleaned. A worktree with commits of its own is kept.
@@ -133,7 +139,7 @@ Each role's lifecycle checks by script, before any session, whether its stage ha
 | after implement | no code change while spec tests still fail | stop: `the implementer changed nothing` |
 | after implement | no code change and no wiki change | stop as not doable, as today |
 | fix | no open blocking findings | `checks` (#340) |
-| sync (proposed: at the start of each implementor entry and in `finalize`, `sync-at-edges`) | the branch already contains the target's head | `checks`, with no rebase (proposed: the entry goes on with no rebase; the finalizer skips the rebase, and the retest too when the head is `verifiedSha` with CI green) |
+| sync (built, #419: at the start of each implementor entry but `checks`; the finalizer's rebase in `merge`, #422; proposed: in `finalize`, `sync-at-edges`) | the branch already contains the target's head | `checks`, with no rebase. A start sync goes on with no rebase, and the finalizer skips the rebase and merges (proposed: also skips the retest when the head is `verifiedSha` with CI green) |
 | checks | head equals `verifiedSha`, and nothing moved | `accept`, or `merge` with `testsOnly` (proposed: `accept` only) |
 | review | empty diff | stop: `nothing to review` |
 | accept | after `prepare-review`'s checks, the changes' patch id equals `acceptedPatchId`, the one acceptance last passed (`review-keeps-on-clean-rebase`) | `security` |
