@@ -93,16 +93,16 @@ Either way the code changed, so the job goes on to `checks`, whose check-fix rev
 
 Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictFixes`, `ciFixRounds` and `specReturns`, each saved when it goes up.
 
-**Built (#414): the machine's layout and the `implement` entry.** `src/roles/implementor/` holds the machine. Each entry's states are their own module (`start.ts` for the shared `start`, `implement.ts` for the `implement` entry), and `machine.ts` only spreads them into `TABLE`, so a later entry (#418 `fix`, #419 the start sync, #420 `checks`) adds one module and one line. `implementor.ts` holds `IMPLEMENTOR_STAGES` (`["implement"]` in #414, `["implement", "fix"]` since #418) and the `Machine`; `registry.ts` registers every stage in that list in one line, so `job.mjs --stage implement` runs the role while the lanes' `workflow.js` keeps `stages/implement.ts` and `stages/open-pr.ts`. `data` has every field above but `specReturns` (back to spec is deferred, `roles-6-10-scope`). The role imports nothing from the triage, spec writer or reviewer roles.
+**Built (#414): the machine's layout and the `implement` entry.** `src/roles/implementor/` holds the machine. Each entry's states are their own module (`start.ts` for the shared `start`, `implement.ts` for the `implement` entry), and `machine.ts` only spreads them into `TABLE`, so a later entry (#418 `fix`, #419 the start sync, #420 `checks`) adds one module and one line. `implementor.ts` holds `IMPLEMENTOR_STAGES` (`["implement"]` in #414, `["implement", "fix"]` since #418, and `["implement", "fix", "sync"]` since #419) and the `Machine`; `registry.ts` registers every stage in that list in one line, so `job.mjs --stage implement` runs the role while the lanes' `workflow.js` keeps `stages/implement.ts` and `stages/open-pr.ts`. `data` has every field above but `specReturns` (back to spec is deferred, `roles-6-10-scope`). The role imports nothing from the triage, spec writer or reviewer roles.
 - `locate` is pure: it starts every run at `start`, reading the checkpoints back. Its `continuations` is the checkpoint once the role saved one, and otherwise the older state's count through `continuationsOf(saved, "implement")`, so an issue saved by today's implement stage (its `continuations` a number or `{ implement: n }`, its phase `decide`) resumes with its count.
-- `start` is a check that answers the entry's name and goes straight to the entry's first state; the start sync (#419) will run there.
+- `start` is a check that answers the entry's name. Since #419 every entry goes on to the start sync, which leads to the entry's first state.
 - "Straight to `flows`" is the `implement-work?` check's `built` result, since only the job's checkout can see the branch: a code change since `specTestsSha` (the spec draft's removal aside) skips the implementer. "And the spec tests pass" is deferred with `verify`'s spec-test run (`roles-6-10-scope`).
 
 **Entry `implement`**
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `start` | script | (#414) answers the run's entry; the start sync goes here (#419) | implement → `implement-work?` |
+| `start` | script | (#414) answers the run's entry | implement, fix or sync → `sync-work?`, the start sync (#419) |
 | `implement-work?` | script | a spec whose reply said `wikiOnly` has no code to build: the spec writer sends wiki-only issues straight to `review`, so this only guards a stale `implement` (#391). Built (#414): a code change on the job's checkout since `specTestsSha`, leaving out the spec draft, is work already done | work → `setup`; built → `flows`; none → end `saved(review)` |
 | `setup` | script | `commands.setup` in the job's checkout, logged; a failure is only logged, as at the claim, since `verify` runs it again | ok → `implementer` |
 | `implementer` | session | the implementer, or a continuation with `handoff.md` | replied → `implementer-reply` |
@@ -128,15 +128,31 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 - The fixer's continuations are their own checkpoint, `fixContinuations`, apart from the implementer's: the higher of it and today's `continuations.fix`.
 - No state sends a PR op: a reopen ends at `open-pr`, whose stage passes `reopen` for an issue whose PR is closed.
 
-**Start sync (today the entry `sync`; proposed: `sync-at-edges`, the start of every `implement` and `fix` entry and of a resumed entry, before any edit)**
+**Start sync (`sync-at-edges`, the start of every entry, before any edit). Built (#419)**, in `src/roles/implementor/sync.ts` with its checks in `sync-checks.ts`, its ends in `sync-ends.ts`, its fields in `sync-data.ts` and the resolver's task in `resolver-task.ts`. It runs in the `implement`, `fix` and `sync` entries. A `checks` entry (#420) brings its own rule for a job that starts again after waiting on CI.
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `sync-work?` | script | does the branch contain the target's head (the base, or the prerequisite's head when stacked)? | yes → the entry's first state, no comment, a `conflict` finding resolved; no → `rebase` |
-| `rebase` | script | `sync-base` | clean → `finish-sync`; conflict → `resolver` |
-| `resolver` | session | the conflict resolver, for the conflicting commit; its commits record the resolution | done → `continue` |
-| `continue` | script | `rebase --continue` | clean → `finish-sync`; next conflict, `conflictFixes` < max → `resolver`; at max → end `stopped` |
-| `finish-sync` | script | checks the rebase and pushes, resolving a `conflict` finding | ok → the entry's first state (`implement-work?`, `fix-work?`, or `checks-work?` for a resumed `checks` entry); rejected → end `stopped(rejected)` |
+| `sync-work?` | script | does the branch contain the target's head (the base, or the prerequisite's head while it is open, as `syncTarget` in `src/stack.ts` decides)? | yes → the entry's first state, no `sync-base` and no comment; no → `rebase` |
+| `rebase` | script | `sync-base` with `keepConflict`, which pushes a clean rebase itself | clean → the entry's first state; conflict, `conflictFixes` < max → `resolver`, clearing `testsOnly` and `passedSha`; at max → `abort-conflicts` |
+| `resolver` | session | the conflict resolver, for the stopped commit: today's writer with the fixer's model and budget and `CIFIX_SCHEMA`. It commits the resolution with `pipeline_commit` and leaves the rebase to the role | replied → `resolver-reply`; a failed session → `abort-failed` |
+| `resolver-reply` | script | the reply's status | fixed → `continue`; cannot-fix → `abort-cannot-fix`; handoff, the resolver's own continuations < `maxContinuations` → `resolver`; at max → `abort-out-of-room`; a reply that doesn't read → `abort-failed` |
+| `continue` | script | `GIT_EDITOR=true git rebase --continue` in the job's checkout | clean → `finish-sync`; next conflict, `conflictFixes` < max → `resolver`; at max → `abort-conflicts` |
+| `finish-sync` | script | `finish-sync` checks the rebase against the base it stopped on (or the prerequisite) and pushes | resolved → the entry's first state (`implement-work?`, `fix-work?`, or the `sync` entry's `sync-moved?`); rejected → end `released`, or `stopped(conflict)` on the last attempt |
+| `abort-…` | script | `finish-sync` with `abort`, which resets the checkout to the pushed branch | after cannot-fix → end `released`, the issue left at its stage (`conflicts-never-stop`); after `abort-conflicts` → end `stopped(conflict)`; after `abort-out-of-room` → end `stopped(too-large)`; after `abort-failed` → end `stopped(error)` |
+
+- Departures from the design above: a clean `rebase` skips `finish-sync`, since `sync-base` has already pushed it. The resolver commits and the role continues the rebase, so each conflicting commit is one `conflictFixes`; today's resolver finishes the whole rebase. The over-limit paths are their own `abort-…` states, since a guard's over-limit target is a state.
+- A start sync never touches `syncs`. Its resolutions count toward `maxConflictFixes`, which `locate` reads from the checkpoint, or else from the top-level `conflictFixes` today's sync stage saved.
+- The `implement` entry's `implement-work?` judges a rebased branch at its head before the rebase, since the rebased head also holds the base's changes since `specTestsSha`.
+- A transient provider error in the resolver holds the run with the rebase still in the checkout; the next job's `sync-base` resets it.
+
+**Entry `sync` (built, #419).** The start sync, then today's `sync` outcomes, for a conflict at merge, a stacked issue whose prerequisite moved, and an issue saved at `sync` by today's stage, with a rebase in progress or not. `IMPLEMENTOR_STAGES` is `["implement", "fix", "sync"]`, so `job.mjs --stage sync` runs the role while the lanes keep `stages/sync.ts`.
+
+| State | Kind | Does | Result → next |
+|---|---|---|---|
+| `sync-moved?` | script | did the sync change the head? | moved, `syncs` < `maxSyncs` → end `saved(checks)`, counting it; moved at max → end `stopped(sync-limit)`; same → end `saved(checks)` |
+
+- Every end of the `sync` entry sets `testsOnly` when `passedSha` was the head before the sync (a clean rebase of a passed head, or nothing to do), and clears `passedSha`. A resolved conflict clears both, so every check runs again.
+- A branch that already has its target's head saves at `checks` without counting.
 
 **Entry `checks`**
 
@@ -321,7 +337,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | One job (new) | stage job, runner | a job entered at `fix` with every finding resolved and green checks saves at `checks` on the way, and ends at `accept` in one checkout | none yet |
 | One job restarts mid-way (new) | stage job, `locate` | a job killed in `checks` starts again at `checks`, not `fix` |
 | Finalizer findings (new) | machine, local git | a `conflict` finding runs the rebase and the resolver in the `fix` entry's start sync, then `checks`; a `retest` finding runs the CI fixer, then `checks`; both end at `accept` | none yet |
-| Sync with nothing to do (new) | machine | a start sync on a branch already on the target's head goes on to the entry's first state with no `sync-base` and no comment | partly: `sync-base` reports an unchanged head today |
+| Sync with nothing to do (new) | machine | a start sync on a branch already on the target's head goes on to the entry's first state with no `sync-base` and no comment | built (#419): `roles-implementor-sync-job.test.mjs` |
 | Sync at edges (new) | machine, stage job | `sync-base` runs before any writer session in an `implement` entry, a `fix` entry and a resumed entry; a start-sync conflict runs the resolver before the writer; no `sync-base` runs between continuations, after a clean review or re-review, or in `checks` after a fix in the same job | none yet |
 | Checks with nothing to do (new) | machine | a head equal to `verifiedSha`, with nothing moved and no `retest` finding, saves at `accept`, running no op | none yet |
 | Implementer changed nothing (new) | machine | `done` with no code change and failing spec tests stops with `the implementer changed nothing` | none yet |
