@@ -1,6 +1,6 @@
-# Project Buddies software ecosystem
+# Project Buddies site
 
-Project Buddies includes the Blender tutor site, the issue pipeline that develops it, and the tools beside them. This wiki records design decisions and explains how the systems work. GitHub issues track remaining work; the repo's `README.md` covers setup and commands, and `AGENTS.md` holds the coding, test and production rules.
+This wiki documents the Project Buddies Blender tutor site, its design decisions and its operating practices. GitHub issues track remaining work; the repo's `README.md` covers setup and commands, and `AGENTS.md` holds the coding, test and production rules.
 
 ## Product and practices
 
@@ -11,12 +11,7 @@ Project Buddies includes the Blender tutor site, the issue pipeline that develop
 
 ## Issue pipeline
 
-- [Issue pipeline](Issue-Pipeline): goals, rules and design decisions.
-- [Running the issue pipeline](Running-the-Issue-Pipeline): setup, operation and recovery.
-- [Pipeline roles](Pipeline-Roles): role boundaries, state machines and remaining role work.
-- [Agent labels](Agent-Labels): label meanings and how to resume a stopped issue.
-- [Token spend](Token-Spend): usage records and how to trace a commit to its sessions and cost.
-- [Reimagined pipeline](Reimagined-Pipeline): the target design for the pipeline's rewrite, which is not installed yet.
+- [Issue pipeline in ecosystem](https://github.com/axolotl-logic-io/ecosystem/wiki/Home).
 
 ## Historical reference
 
@@ -33,4 +28,4 @@ git submodule update --init --recursive
 
 Run this again after switching branches or pulling to read the revision pinned by the code. Wiki edits belong to the wiki repository; recording a new pin in the parent repository is a separate change.
 
-The pipeline initializes the submodule for each job. Stage jobs let the spec writer edit the wiki; implementation stages read it, and merge and publish stages rebase and publish its commits. Wiki changes are reviewed and link-checked. See [Spec and wiki](Running-the-Issue-Pipeline#spec-and-wiki) for the workflow and the pipeline's README for checkout and pin handling.
+For pipeline provisioning and wiki handling, see the [ecosystem wiki](https://github.com/axolotl-logic-io/ecosystem/wiki/Home).

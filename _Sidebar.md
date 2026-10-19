@@ -13,10 +13,5 @@
 - Historical reference
   - [Staged build](How-the-Build-Runs)
   - [Retrospectives](Retrospectives)
-- [Issue pipeline](Issue-Pipeline)
-  - [Agent labels](Agent-Labels)
-  - [Running the issue pipeline](Running-the-Issue-Pipeline)
-  - [Token spend](Token-Spend)
-  - [Pipeline roles](Pipeline-Roles)
-  - [Reimagined pipeline (not installed)](Reimagined-Pipeline)
+- [Issue pipeline (ecosystem)](https://github.com/axolotl-logic-io/ecosystem/wiki/Home)
 - [Wiki style guide](style-guide)

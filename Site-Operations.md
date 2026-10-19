@@ -9,6 +9,12 @@ The repo's `README.md` is the operating guide for setup, tests, indexing and rel
 - Never print a `.env*` file or copy secrets into docs, logs, issues or commits. Follow the repo's secrets rules.
 - PRs target `integration`, whose pushes deploy previews. Production releases are manual. See [`release-workflow`](Decisions-Accounts#release-workflow) and [`integration-branch`](Decisions-Accounts#integration-branch) for release order, failure recovery and migration compatibility.
 
+## Token spend boundaries
+
+The repo's other development tooling spends no tokens. The CI workflows (`.github/workflows/integration.yml` and `release.yml`) smoke-test with signed-out requests only, and no script calls a model. The web app's tests refuse to run unless `TUTOR_MODEL` is `mock` (`apps/web/scripts/test-db/test-database.ts`, `apps/web/playwright.config.ts`).
+
+At runtime, the web app spends tokens on users' buddy chats, metered per user under [`claude-spend-quota`](Decisions-Accounts#claude-spend-quota). That spend isn't commit-driven, so this page doesn't cover it.
+
 ## Vercel observations
 
 - `vercel link` writes `projectId` and the owning team's `orgId` to the ignored `.vercel/project.json`. Tools use `VERCEL_PROJECT_ID` and `VERCEL_ORG_ID`.

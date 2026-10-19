@@ -7,7 +7,6 @@ The issue pipeline's spec writer reads this page in place of those files and ope
 ## Scope
 
 - The repo is a monorepo of npm workspaces under `apps/`, with one root `package-lock.json` and mise tasks in each app's `mise.toml`, such as `mise //apps/web:check` (`monorepo-layout`).
-- Before you change the issue pipeline, read its `README.md`: a merge changes nothing that runs until the operator installs it.
 - Design, Types and Lint apply to every app, and so does the rule that a flake is a failure. The Product, UI, Data, Prompts, site test, and Secrets and production rules describe the site, with paths relative to `apps/web/`.
 
 ## Design
@@ -47,7 +46,6 @@ The code follows John Ousterhout's *A Philosophy of Software Design*.
 - **Tests pin promised behaviour, not internals** (`tests-pin-promised-behaviour`): what the wiki and the README promise, reply shapes, stop codes, caps and limits, GitHub-visible effects and past bugs by issue number. Copied constants, prompt or log text, call order, argv and whole-trace snapshots are not promised.
 - **A flake is a failure** (`flakes-are-failures`). Fix the cause or the measurement; never rerun until it passes. No test depends on timing.
 - **Waits** follow `web-tests-under-load`: wait for the event that marks work done. A clocked wait that remains is a named constant, with its worst measured time and load, set to at least 3 times that time.
-- **Pipeline tests are bounded** (`pipeline-tests-bounded`): what a test starts ends with it, through `test/bounded-test-kit.mjs`, and every wait has a deadline.
 - **Tests and their helpers live in `test/`, never `src/`** (`test-code-in-test`): each in the folder its subject has under `src/`, so `src/chats/store.ts` is tested by `test/chats/store.test.ts`. Helpers are named `fake-*.ts`, `*-fixtures.ts` or `*-test-kit.ts`. `src/` holds only what the app runs.
 - **Site tests** (`use-cases-drive-tests`, `e2e-visual-and-auth-only`):
   - Playwright covers only visual regressions (`e2e/visual/`) and the auth workflows. Every other use case is a Vitest test.
@@ -70,4 +68,3 @@ The code follows John Ousterhout's *A Philosophy of Software Design*.
 - Never print a `.env*` file, and never copy a secret into code, docs, logs, issues or commits.
 - One Neon database serves Production, Preview and Development: never write test data to it.
 - Pull requests target `integration`; a merge deploys only a preview. Releases are manual, through `scripts/deploy.sh`; never push to `main` by hand.
-- In the issue pipeline, no session holds a gh token; writers commit through `pipeline_commit` and the job pushes (`sandbox-ready-jobs`).

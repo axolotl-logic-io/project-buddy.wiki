@@ -92,7 +92,7 @@ Rejected: the earlier rule that a case needing a real server, database or naviga
 
 ## `tests-pin-promised-behaviour`
 
-Tests pin promised behaviour, not internals (#230, #255): what the wiki and the README promise, the ops replies' shapes (`{ ok, op, posted, ... }`, `status`, `code`, `label`), stop codes and their `agent:stopped-<control>` labels, caps and limits (lease hours, the no-checks grace, the CI wait's deadline, the comment length clip), GitHub-visible effects, and past bugs named by issue number. A GitHub-visible effect is checked through gh's writes only (the calls `ghIsRead` doesn't count as reads: comments posted or edited on which issue or PR, labels added or removed, claims closed, issues and sub-issues opened), so a test passes whatever reads come between them; in the issue pipeline's tests `writes()` (`test/fake-gh.mjs`, `test/ops-cli-test-kit.mjs`) and `test/gh-effects.mjs` name them. A comment's body is checked for the facts the wiki promises it holds, such as a stop comment's control, label, what it checks, reason and how to resume, not copied whole. A test that asserts internals is rewritten to assert the promise, or removed when it protects nothing promised. This complements `use-cases-drive-tests`, which says which behaviour a test covers. Rejected: copied constants, prompts, comment or log text the wiki doesn't promise word for word; call-order, gh-argv or launch-key assertions and object key order that nothing promises; and whole-trace snapshots, which the issue pipeline's tests no longer use (#259): its `workflow-stages-*` scenarios assert the summary, the ops requests, the state saved at release and the sessions that ran, through `test/stage-outcome-test-kit.mjs`.
+Moved to [ecosystem](https://github.com/axolotl-logic-io/ecosystem/wiki/Decisions-Code-and-tooling#tests-pin-promised-behaviour).
 
 ## `e2e-test-database-speed`
 
@@ -118,9 +118,7 @@ Rejected: raising unrelated timeouts or rerunning until green ([`flakes-are-fail
 
 ## `pipeline-tests-bounded`
 
-In the issue pipeline's tests, what a test starts ends with it, and what it waits for has a deadline (#372). `test/bounded-test-kit.mjs` holds the rule: `endsWithTest(stop)` registers a cleanup that one top-level `afterEach` runs, newest first, when the test ends, whether it passed, failed or timed out; `waitFor(what, check, withinMs?)` rejects naming `what` at its deadline. The job kit (`test/job-test-kit.mjs`) uses it, so a job `startJob` started and every fake pi in the place's `pi.log` are killed at the test's end, and `runJob`'s `spawnSync` has a bound, since a blocked `spawnSync` blocks the event loop and the test timeout with it. `mise //apps/issue-pipeline:check` gives `node --test` a `--test-timeout`. The timeout, `waitFor`'s default deadline and `runJob`'s bound are each sized as `web-tests-under-load` says, and the deadline and the bound sit below the timeout, so a missed marker fails naming itself first.
-
-Rejected: `--test-force-exit`, which would let a leaked job or pi outlive its test unseen; and `startJob(t, place, args)` with `t.after`, because every caller would pass `t` for something the kit already knows.
+Moved to [ecosystem](https://github.com/axolotl-logic-io/ecosystem/wiki/Decisions-Code-and-tooling#pipeline-tests-bounded).
 
 ## `browser-deps-prebundled`
 
@@ -156,10 +154,4 @@ Rejected: Turborepo, because its cache would replay the flake gate's second e2e 
 
 ## `sandbox-ready-jobs`
 
-Stage jobs declare their role (reader, writer or merger), checkout, session environment and network before sandboxing is added (orchestrator, #231, #249). Each job has its own checkout, cloned from a bare mirror and removed on exit. `job.mjs --print-boundary` prints the boundary; see [Job boundaries](Issue-Pipeline#job-boundaries). Network lists are recorded, not enforced.
-
-`src/job/roles.ts` owns the stage-to-role table and the session rules. `commitsOf(agent)` gives writer and specifier sessions `pipeline_commit` and a commit scope; `heldToLimits(agent)` holds those sessions to `contextLimits` and records their context budget. Other sessions read only; no model session runs as merger.
-
-No session gets a GitHub token (#303). Its environment drops gh token variables and every configured `jobRoles.<role>.tokenEnv` variable. Only the job and its ops hold a token. Writers commit through `pipeline_commit`; the job pushes over its control socket. `tokenEnv` names a variable hidden from sessions.
-
-Rejected: roles keyed by launch names rather than actual stages; stage-only session roles, which would grant writer privileges to readers inside fix and checks; and writer-session GitHub tokens, which would let a session bypass commit checks and push records.
+Moved to [ecosystem](https://github.com/axolotl-logic-io/ecosystem/wiki/Decisions-Code-and-tooling#sandbox-ready-jobs).
