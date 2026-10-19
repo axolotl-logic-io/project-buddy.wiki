@@ -50,6 +50,7 @@ Paths are relative to `apps/web/` unless they name a root file ([`monorepo-layou
 - [`chat-ui-assistant-ui`](Decisions-Site-and-UI#chat-ui-assistant-ui)
 - [`adopt-radix-ui`](Decisions-Site-and-UI#adopt-radix-ui)
 - [`chat-ui-flags-and-mobile`](Decisions-Site-and-UI#chat-ui-flags-and-mobile)
+- [`chat-list-project-badges`](Decisions-Site-and-UI#chat-list-project-badges)
 - [`reload-during-reply-known-gap`](Decisions-Site-and-UI#reload-during-reply-known-gap)
 - [`site-themes`](Decisions-Site-and-UI#site-themes)
 - [`theme-spacing-token`](Decisions-Site-and-UI#theme-spacing-token)
