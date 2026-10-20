@@ -36,6 +36,7 @@ Paths are relative to `apps/web/` unless they name a root file ([`monorepo-layou
 
 ## [Accounts](Decisions-Accounts)
 
+- [`admin-email-invitations`](Decisions-Accounts#admin-email-invitations)
 - [`passphrase-gated-email-sign-in`](Decisions-Accounts#passphrase-gated-email-sign-in)
 - [`resend-for-email`](Decisions-Accounts#resend-for-email)
 - [`private-user-data`](Decisions-Accounts#private-user-data)
