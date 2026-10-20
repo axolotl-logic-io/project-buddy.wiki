@@ -15,6 +15,30 @@ The repo's other development tooling spends no tokens. The CI workflows (`.githu
 
 At runtime, the web app spends tokens on users' buddy chats, metered per user under [`claude-spend-quota`](Decisions-Accounts#claude-spend-quota). That spend isn't commit-driven, so this page doesn't cover it.
 
+## Signed-out smoke checks
+
+Both workflows run the same command from `apps/web/`, using Node 24 without a TypeScript loader or app alias resolver:
+
+```bash
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release/smoke.ts <base-url>
+```
+
+The integration workflow waits for the merge commit's preview to be READY, then supplies that preview URL and its automation bypass secret through the environment. The command sends these requests sequentially, without following redirects:
+
+| Request | Healthy response |
+| --- | --- |
+| `GET /login` | HTTP 200 |
+| `GET /signup` | HTTP 200, the admin-invitation explanation (`SIGNUP_COPY.intro`), and the `SIGNUP_COPY.signInLink` link to `/login` |
+| `GET /setup` (no token) | HTTP 200, the unusable-invitation explanation (`SETUP_COPY.unusable`), and the `SETUP_COPY.signIn` link to `/login` |
+| `GET /` | HTTP 307 with a Location pointing to `/login` |
+| Signed-out `POST /api/chat` with `{}` | HTTP 401 |
+
+Invitation expectations import shared UI copy; they do not maintain separate prose or require the retired invite-code field. Those imports (including their dependencies) must stay runnable by plain Node. A wrong status, missing explanation, or missing/misdirected sign-in link reports the request and unmet expectation; any failure makes the command exit unsuccessfully. `apps/web/scripts/release/smoke-checks.test.ts` exercises the checks with fake responses.
+
+The setup check deliberately supplies **no invitation token**. This state rejects the empty token before an invitation database query. It needs no invitation fixture or email, never confirms an invitation, and creates no account or session. All smoke requests remain signed out: no database writes, email sends or model calls.
+
+For the stale sign-up expectation reported in #498 and fixed by #499, acceptance evidence is a successful **Integration preview run for the merge commit**, not just local tests or an older preview. Close #498 only once that evidence exists. This preview validation does not change production or trigger a production release.
+
 ## Vercel observations
 
 - `vercel link` writes `projectId` and the owning team's `orgId` to the ignored `.vercel/project.json`. Tools use `VERCEL_PROJECT_ID` and `VERCEL_ORG_ID`.
