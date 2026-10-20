@@ -8,7 +8,9 @@ Project Buddies is a personal website that teaches Blender through each user's o
 
 These criteria define the product, not a claim that production validation is complete:
 
-- Invited users sign up with an invite code and email, then sign in by an emailed link. Protected pages and API routes require a session ([`passphrase-gated-email-sign-in`](Decisions-Accounts#passphrase-gated-email-sign-in)).
+- Admins invite one email address from the signed-in Invitations page, linked from Account. The initial admin is `me@modestprogress.com`, provisioned or promoted without a session; its owner still proves ownership through normal emailed-link sign-in. Other users cannot administer invitations, and the admin role grants no access to their private data ([`admin-email-invitations`](Decisions-Accounts#admin-email-invitations)).
+- New recipients open an email-bound setup link and confirm once to create an ordinary account and sign in at home. Opening alone is read-only. Setup links last 30 minutes and are single-use, including under concurrent acceptance; successfully replacing an unaccepted invitation invalidates its old link. Public shared-code sign-up is retired. Inviting an existing address sends its normal login link without changing its account.
+- Existing users retain normal passwordless sign-in: emailed links work repeatedly for 30 minutes, require confirmation, and preserve the non-disclosing response, request limits, 30-day sessions and sign-out behavior. Protected pages and API routes require a valid session ([`passphrase-gated-email-sign-in`](Decisions-Accounts#passphrase-gated-email-sign-in)).
 - Each user's data is private, with a $5 monthly Claude quota ([`private-user-data`](Decisions-Accounts#private-user-data), [`claude-spend-quota`](Decisions-Accounts#claude-spend-quota)).
 - Creating a project starts an interview chat that writes goals and milestones to project memory.
 - A project chat uses the chosen project and buddy, receives the project's memory, and can be reopened. Built-in buddies are Hippy, Mr. Tee, Fjord Tines, Span Tines, Argon Sprangler and Roland Dustchain ([`persona-spoof-names`](Decisions-Personas#persona-spoof-names)).
